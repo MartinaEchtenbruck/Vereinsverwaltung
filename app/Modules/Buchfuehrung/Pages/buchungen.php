@@ -265,6 +265,20 @@ try {
             }
             $conn->commit();
             $savedId = $id ?: (int)$conn->lastInsertId();
+            $cashCountId=(int)($_POST['cash_reconcile_count_id']??0);
+            if($cashCountId>0){
+                $cq=$conn->prepare('SELECT * FROM accounting_cash_counts WHERE id=? AND fiscal_year_id=?');
+                $cq->execute([$cashCountId,$yearId]);$cc=$cq->fetch(PDO::FETCH_ASSOC);
+                if($cc){
+                    $actual=(float)$crypto->decrypt($cc['actual_amount_enc']);
+                    $expected=accCashBalanceAtDate($conn,$crypto,$year,$cc['counted_on']);
+                    $remaining=(int)round($actual*100)-$expected;
+                    $conn->prepare('UPDATE accounting_cash_counts SET calculated_amount_enc=?,difference_enc=?,booking_fingerprint=? WHERE id=?')
+                        ->execute([$crypto->encrypt(number_format($expected/100,2,'.','')),$crypto->encrypt(number_format($remaining/100,2,'.','')),$migrationMode?null:accControlFingerprint($conn,$yearId,'cash',$cc['counted_on']),$cashCountId]);
+                    if($remaining!==0) accRedirect('Buchung gespeichert. Es besteht weiterhin eine Differenz von '.accCentsToDisplay($remaining).'.','&jahr='.$yearId.'&cash_diff_count='.$cashCountId.'#buchungen-liste');
+                    accRedirect('Buchung gespeichert. Die Kassendifferenz ist ausgeglichen.','&jahr='.$yearId.'#buchungen-liste');
+                }
+            }
             accRedirect($id ? 'Buchung wurde aktualisiert.' : 'Buchung wurde angelegt.', '&jahr=' . $yearId . '#buchung-row-' . $savedId);
         }
 
@@ -305,7 +319,8 @@ try {
             $fingerprint=$migrationMode ? null : accControlFingerprint($conn,$yearId,'cash',$date); $note=trim((string)($_POST['count_note']??''));
             $conn->prepare('INSERT INTO accounting_cash_counts (fiscal_year_id,counted_on,actual_amount_enc,calculated_amount_enc,difference_enc,note_enc,created_by,booking_fingerprint) VALUES (?,?,?,?,?,?,?,?)')
                 ->execute([$yearId,$date,$crypto->encrypt(number_format($actual/100,2,'.','')),$crypto->encrypt(number_format($expected/100,2,'.','')),$crypto->encrypt(number_format($difference/100,2,'.','')),$note===''?null:$crypto->encrypt($note),(int)$_SESSION['user_id'],$fingerprint]);
-            accRedirect($difference===0?'Kassenzählung stimmt mit dem rechnerischen Bestand überein.':'Kassenzählung gespeichert. Es besteht eine Differenz von '.accCentsToDisplay($difference).'.','&jahr='.$yearId.'#buchungen-liste');
+            $countId=(int)$conn->lastInsertId();
+            accRedirect($difference===0?'Kassenzählung stimmt mit dem rechnerischen Bestand überein.':'Kassenzählung gespeichert. Es besteht eine Differenz von '.accCentsToDisplay($difference).'.','&jahr='.$yearId.($difference!==0?'&cash_diff_count='.$countId:'').'#buchungen-liste');
         }
 
         if ($action === 'finalize_year') {
@@ -566,6 +581,11 @@ if ($selectedYear && ($defaultBookingDate < $selectedYear['start_date'] || $defa
 <div class="accounting-wrap">
 <?php if($message):?><div class="accounting-success"><?=accH($message)?></div><?php endif;?>
 <?php if($error):?><div class="accounting-error"><?=accH($error)?></div><?php endif;?>
+<?php
+$cashDiffPrompt=null;$promptCountId=(int)($_GET['cash_diff_count']??0);
+if($promptCountId>0){$pq=$conn->prepare('SELECT * FROM accounting_cash_counts WHERE id=? AND fiscal_year_id=?');$pq->execute([$promptCountId,$selectedYearId]);$pr=$pq->fetch(PDO::FETCH_ASSOC);if($pr){$pa=(float)$crypto->decrypt($pr['actual_amount_enc']);$pe=(float)$crypto->decrypt($pr['calculated_amount_enc']);$pd=(int)round($pa*100)-(int)round($pe*100);if($pd!==0)$cashDiffPrompt=['id'=>$promptCountId,'difference'=>$pd,'date'=>$pr['counted_on']];}}
+?>
+
 <?php if($migrationMode):?><div class="accounting-control-status" style="margin:10px 0;padding:9px 12px;border-left:4px solid #d6a23a;background:#fff8e8;color:#604b1d"><strong>Bereinigungsmodus aktiv</strong> – Buchungen und Kontrollen können für die Datenübernahme ergänzt und korrigiert werden. Bestehende Kontoabgleiche und Kassenzählungen werden durch solche Korrekturen nicht automatisch als „überholt“ markiert. Es findet keine Änderungsprotokollierung statt.</div><?php endif;?>
 <div class="accounting-toolbar">
 <form method="get" class="accounting-inline"><label for="jahr">Geschäftsjahr</label><select name="jahr" id="jahr" onchange="this.form.submit()"><?php foreach($years as $y):?><option value="<?=$y['id']?>" <?=$selectedYearId===(int)$y['id']?'selected':''?>><?=accH($y['label'])?> (<?=date('d.m.Y',strtotime($y['start_date']))?> – <?=date('d.m.Y',strtotime($y['end_date']))?>)</option><?php endforeach;?></select></form>
@@ -654,7 +674,7 @@ if ($selectedYear && ($defaultBookingDate < $selectedYear['start_date'] || $defa
 <div class="accounting-action-panel" id="accounting-action-panel" hidden>
 <div class="accounting-action-content accounting-new-booking-content" id="panel-neue-buchung" data-accounting-content="booking" hidden>
 <form method="post">
-<input type="hidden" name="csrf_token" value="<?=accH($csrf)?>"><input type="hidden" name="action" value="save_booking"><input type="hidden" name="booking_id" value="0"><input type="hidden" name="fiscal_year_id" value="<?=$selectedYearId?>">
+<input type="hidden" name="csrf_token" value="<?=accH($csrf)?>"><input type="hidden" name="action" value="save_booking"><input type="hidden" name="booking_id" value="0"><input type="hidden" name="fiscal_year_id" value="<?=$selectedYearId?>"><input type="hidden" name="cash_reconcile_count_id" value="0">
 <div class="accounting-form-grid">
 <label>Datum<input type="date" name="booking_date" required min="<?=accH($selectedYear['start_date'])?>" max="<?=accH($selectedYear['end_date'])?>" value="<?=accH($defaultBookingDate)?>"></label>
 <label>Buchungsart<select name="booking_type" id="booking_type" onchange="toggleAccountingFields(this.form)"><option value="expense" selected>Ausgabe</option><option value="income">Einnahme</option><option value="transfer">Umbuchung</option></select></label>
@@ -778,5 +798,23 @@ document.addEventListener('keydown',event=>{if(event.key==='Escape')document.que
  document.addEventListener('keydown',event=>{if(event.key==='Escape')close();});
  close();
 })();
+
+const cashDiffPrompt = <?=json_encode($cashDiffPrompt,JSON_UNESCAPED_UNICODE|JSON_UNESCAPED_SLASHES)?>;
+if(cashDiffPrompt){
+ const amount=(Math.abs(cashDiffPrompt.difference)/100).toLocaleString('de-DE',{minimumFractionDigits:2,maximumFractionDigits:2});
+ if(window.confirm('Die Kassenzählung weicht um '+amount+' € ab. Möchten Sie die Differenz jetzt nachbuchen?')){
+  const tab=document.querySelector('[data-accounting-panel="booking"]');if(tab)tab.click();
+  const form=document.querySelector('#panel-neue-buchung form');
+  if(form){
+   form.querySelector('[name="cash_reconcile_count_id"]').value=String(cashDiffPrompt.id);
+   form.querySelector('[name="booking_date"]').value=cashDiffPrompt.date;
+   form.querySelector('[name="booking_type"]').value=cashDiffPrompt.difference>0?'income':'expense';
+   form.querySelector('[name="payment_channel"]').value='cash';
+   form.querySelector('[name="amount"]').value=amount.replace(/\./g,'').replace(',','.');
+   form.querySelector('[name="description"]').value='Kassendifferenz';
+   toggleAccountingFields(form);form.scrollIntoView({behavior:'smooth',block:'center'});
+  }
+ }
+}
 </script>
 </body></html>
