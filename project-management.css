@@ -279,3 +279,66 @@
     .pm-year-completed{margin:14px 10px 10px;padding-top:10px}
     .pm-year-completed>.pm-project-grid{gap:10px}
 }
+
+/* Aufgaben-Detailansicht: kompakte, direkt bedienbare Bereiche */
+.pm-task-title-row{display:flex;align-items:center;gap:9px}
+.pm-task-title-row h2{margin:5px 0 3px}
+.pm-task-detail-head .pm-task-dates{align-items:flex-end}
+.pm-task-detail-head .pm-task-dates span{white-space:nowrap}
+.pm-task-resources{border:0!important;outline:0!important;box-shadow:none!important;background:transparent!important;padding:0!important;margin:16px 0 0!important}
+.pm-inline-heading{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:9px}
+.pm-inline-heading h3{margin:0}
+.pm-inline-disclosure{position:relative}
+.pm-inline-disclosure>summary{list-style:none;cursor:pointer}
+.pm-inline-disclosure>summary::-webkit-details-marker{display:none}
+.pm-resource-add-form{display:grid;grid-template-columns:minmax(130px,1fr) minmax(180px,1.5fr) auto;align-items:end;gap:9px;margin:10px 0 12px;padding:0}
+.pm-resource-add-form label{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:600;color:#46565f;min-width:0}
+.pm-resource-add-form input,.pm-resource-add-form select{box-sizing:border-box;width:100%;min-width:0;border:1px solid #ccd5da;border-radius:6px;padding:7px 8px;background:#fff;color:#263238;font:inherit}
+.pm-resource-add-form button{white-space:nowrap;justify-self:start}
+.pm-resource-list{margin:7px 0 0;padding-left:20px}
+.pm-resource-list li{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:7px 0}
+.pm-resource-list li form{margin:0;flex:0 0 auto}
+.pm-task-detail-tile>.pm-comments{border-top:1px solid #dfe5e8;margin-top:18px;padding-top:14px}
+.pm-comments .pm-comment-form{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:9px;margin:10px 0 14px}
+.pm-comments .pm-comment-form button{justify-self:end;white-space:nowrap}
+.pm-comments .pm-comment-form textarea{min-width:0}
+.pm-task-edit{margin-top:10px}
+.pm-task-edit form{margin-top:10px}
+@media(max-width:700px){
+ .pm-resource-add-form{grid-template-columns:minmax(0,1fr)}
+ .pm-resource-add-form button{justify-self:start}
+ .pm-comments .pm-comment-form{grid-template-columns:minmax(0,1fr)}
+ .pm-comments .pm-comment-form button{justify-self:start}
+ .pm-task-detail-head .pm-task-dates{align-items:flex-start}
+}
+
+
+/* Feinschliff Aufgaben-Detailansicht */
+.pm-task-title-row{width:100%;gap:12px}
+.pm-task-title-row h2{margin-right:auto}
+.pm-task-title-row .pm-icon-button{margin-left:auto;flex:0 0 auto}
+.pm-task-resources{border:0!important;outline:0!important;box-shadow:none!important;background:transparent!important;padding:0!important;margin:16px 0 0!important}
+.pm-inline-heading{width:100%;flex-wrap:nowrap;gap:14px}
+.pm-inline-heading h3{flex:0 1 auto}
+.pm-inline-disclosure{margin-left:auto;flex:0 0 auto}
+.pm-inline-disclosure>summary{white-space:nowrap}
+.pm-task-detail-actions{justify-content:flex-end;margin:18px 0 0;padding:14px 0 0;border-top:1px solid #dfe5e8}
+.pm-task-detail-actions form{display:inline-flex}
+.pm-comments{margin-top:16px}
+.pm-comments .pm-inline-heading{margin-bottom:10px}
+.pm-comment{background:#f4f6f7;border:1px solid #edf0f1}
+.pm-comment-meta{display:flex;justify-content:flex-end;align-items:center;gap:7px;color:#7a858b;text-align:right}
+.pm-comment-author{font-weight:600;color:#52636d}
+.pm-comment-dot{font-size:16px;line-height:1;color:#9aa4a9}
+@media(max-width:700px){
+ .pm-inline-heading{flex-wrap:wrap}
+ .pm-inline-disclosure{margin-left:auto}
+ .pm-task-detail-actions{justify-content:flex-end}
+}
+
+
+/* Korrektur: Kommentar-Metadaten eindeutig rechts ausrichten */
+.pm-task-detail-tile .pm-comments .pm-comment-meta{width:100%;display:flex;justify-content:flex-end!important;align-items:center;gap:7px;text-align:right;margin-left:auto;box-sizing:border-box}
+.pm-task-detail-tile .pm-comments .pm-comment-author{order:1;font-weight:600}
+.pm-task-detail-tile .pm-comments .pm-comment-dot{order:2;display:inline-block}
+.pm-task-detail-tile .pm-comments .pm-comment-meta time{order:3;white-space:nowrap}
